@@ -1,5 +1,12 @@
 import { Chess, Square } from 'chess.js';
-import type { PieceColor, PieceType, PlayerColor, PromotionPiece, GameWinner } from './types';
+import type {
+  GameVariant,
+  GameWinner,
+  PieceColor,
+  PieceType,
+  PlayerColor,
+  PromotionPiece,
+} from './types';
 
 export const COLLAPSE_PLY = 20; // Right after Black's 10th move
 export const COLLAPSE_FULL_MOVES = 10;
@@ -184,7 +191,23 @@ export function isSideInCheck(fen: string, color: PieceColor): boolean {
   }
 }
 
-export function getCollapseCountdown(ply: number, collapsed: boolean): CollapseCountdown {
+export function getCollapseCountdown(
+  ply: number,
+  collapsed: boolean,
+  variant: GameVariant = 'collapse',
+): CollapseCountdown {
+  if (variant === 'standard') {
+    const currentMove = Math.floor(ply / 2) + 1;
+    return {
+      currentMove,
+      movesRemaining: 0,
+      isDangerZone: false,
+      isFinalMove: false,
+      isCollapsed: false,
+      headline: 'Normal Chess',
+      subline: `Move ${currentMove}`,
+    };
+  }
   if (collapsed || ply >= COLLAPSE_PLY) {
     return {
       currentMove: COLLAPSE_FULL_MOVES,
@@ -498,8 +521,10 @@ export function applyCollapseMove(params: {
   from: string;
   to: string;
   promotion?: PromotionPiece;
+  variant?: GameVariant;
 }): MoveApplicationResult {
-  const { fen, ply, collapsed, from, to, promotion = 'q' } = params;
+  const { fen, ply, collapsed, from, to, promotion = 'q', variant = 'collapse' } = params;
+  const effectiveCollapsed = variant === 'standard' ? false : collapsed;
   const fail = (error: string): MoveApplicationResult => ({
     valid: false,
     fen,
@@ -520,13 +545,13 @@ export function applyCollapseMove(params: {
     error,
   });
 
-  if (collapsed && (isBorderSquare(from) || isBorderSquare(to))) {
+  if (effectiveCollapsed && (isBorderSquare(from) || isBorderSquare(to))) {
     return fail('That square has collapsed.');
   }
 
   const chess = new Chess();
   try {
-    chess.load(fen, { skipValidation: collapsed });
+    chess.load(fen, { skipValidation: effectiveCollapsed });
   } catch {
     return fail('Invalid board position.');
   }
@@ -535,16 +560,16 @@ export function applyCollapseMove(params: {
   if (!movingPiece) return fail('No piece on source square.');
 
   const isStandardPromo =
-    !collapsed &&
+    !effectiveCollapsed &&
     movingPiece.type === 'p' &&
     ((movingPiece.color === 'w' && to[1] === '8') || (movingPiece.color === 'b' && to[1] === '1'));
   const isCollapsePromo =
-    collapsed &&
+    effectiveCollapsed &&
     movingPiece.type === 'p' &&
     ((movingPiece.color === 'w' && to[1] === '7') || (movingPiece.color === 'b' && to[1] === '2'));
 
   // Disallow castling after collapse
-  if (collapsed && movingPiece.type === 'k') {
+  if (effectiveCollapsed && movingPiece.type === 'k') {
     const fileDiff = Math.abs(from.charCodeAt(0) - to.charCodeAt(0));
     if (fileDiff > 1) return fail('Castling is disabled after collapse.');
   }
@@ -579,8 +604,8 @@ export function applyCollapseMove(params: {
     san = `${baseSan}=${promotion.toUpperCase()}`;
   }
 
-  // Always check early finish (checkmate / stalemate / insufficient material) before collapse
-  if (!collapsed) {
+  // Always check early finish (checkmate / stalemate / insufficient material) before collapse (or always in standard mode)
+  if (!effectiveCollapsed) {
     const preCollapseResult = evaluatePositionResult(nextFen, false);
     if (preCollapseResult.isFinished) {
       return {
@@ -603,8 +628,8 @@ export function applyCollapseMove(params: {
       };
     }
 
-    // Trigger collapse right after Black's 10th move (ply 20)
-    if (nextPly === COLLAPSE_PLY) {
+    // Trigger collapse right after Black's 10th move (ply 20) in Collapse Chess only
+    if (variant !== 'standard' && nextPly === COLLAPSE_PLY) {
       const outcome = performBoardCollapse(nextFen);
       const nextTurn = getTurnFromFen(outcome.fen);
       const checkAfter =
@@ -707,7 +732,11 @@ export interface MaterialSummary {
  * Computes material score and captured pieces from FEN history, ignoring
  * pieces lost purely to the border collapse on ply 20.
  */
-export function computeMaterialSummary(fens: string[], currentPly: number): MaterialSummary {
+export function computeMaterialSummary(
+  fens: string[],
+  currentPly: number,
+  variant: GameVariant = 'collapse',
+): MaterialSummary {
   const safeFens = fens.length > 0 ? fens : [INITIAL_FEN];
   const latestFen = safeFens[Math.min(currentPly, safeFens.length - 1)] || INITIAL_FEN;
   const currentBoard = parseFenBoard(latestFen);
@@ -737,8 +766,8 @@ export function computeMaterialSummary(fens: string[], currentPly: number): Mate
   const maxStep = Math.min(currentPly, safeFens.length - 1);
   for (let i = 0; i < maxStep; i++) {
     const plyAfter = i + 1;
-    // Skip collapse drop diff (many pieces fall off border simultaneously)
-    if (plyAfter === COLLAPSE_PLY) continue;
+    // Skip collapse drop diff in Collapse Chess (many pieces fall off border simultaneously)
+    if (variant !== 'standard' && plyAfter === COLLAPSE_PLY) continue;
 
     const prev = countPieces(safeFens[i]);
     const next = countPieces(safeFens[i + 1]);

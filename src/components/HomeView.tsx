@@ -16,13 +16,15 @@ import {
   createCustomTimeControl,
   PRESET_TIME_CONTROLS,
 } from '../game/timeControl';
-import type { BoardThemeId, TimeControl, UserSettings } from '../game/types';
+import type { BoardThemeId, GameVariant, TimeControl, UserSettings } from '../game/types';
 import { CollapseBoard } from './CollapseBoard';
 import { Logo } from './Logo';
 
 interface HomeViewProps {
   playerName: string;
   onNameChange: (name: string) => void;
+  variant: GameVariant;
+  onVariantChange: (variant: GameVariant) => void;
   timeControl: TimeControl;
   onTimeControlChange: (tc: TimeControl) => void;
   settings: UserSettings;
@@ -40,6 +42,8 @@ interface HomeViewProps {
 export function HomeView({
   playerName,
   onNameChange,
+  variant,
+  onVariantChange,
   timeControl,
   onTimeControlChange,
   settings,
@@ -90,6 +94,7 @@ export function HomeView({
 
   const stats = computeRecordStats(history);
   const collapseStyleMeta = getCollapseStyle(settings.collapseStyle);
+  const isStandard = variant === 'standard';
 
   return (
     <div className="w-full max-w-[1080px] mx-auto px-4 sm:px-6 py-5 sm:py-8 md:py-9">
@@ -131,32 +136,82 @@ export function HomeView({
 
           <div className="mt-4 flex items-center justify-center gap-4 flex-wrap text-xs">
             <span className="font-semibold text-[#A8A59E]">
-              8×8 → 6×6 after Black’s 10th move
+              {isStandard
+                ? 'Classic 8×8 rules · No board drop'
+                : '8×8 → 6×6 after Black’s 10th move'}
             </span>
-            <button
-              type="button"
-              onClick={triggerPreviewCollapse}
-              disabled={previewCollapsing}
-              className="inline-flex items-center gap-1.5 font-extrabold text-[var(--theme-accent)] hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>
-                {previewCollapsing
-                  ? 'Collapsing…'
-                  : `Preview ${collapseStyleMeta.name.toLowerCase()}`}
-              </span>
-            </button>
+            {!isStandard && (
+              <button
+                type="button"
+                onClick={triggerPreviewCollapse}
+                disabled={previewCollapsing}
+                className="inline-flex items-center gap-1.5 font-extrabold text-[var(--theme-accent)] hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>
+                  {previewCollapsing
+                    ? 'Collapsing…'
+                    : `Preview ${collapseStyleMeta.name.toLowerCase()}`}
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
         {/* Right: Elevated Play Lobby Card */}
         <div className="bg-[var(--theme-panel)] rounded-xl border border-white/[0.09] p-5 sm:p-6 shadow-[0_18px_46px_rgba(0,0,0,0.42)]">
           <h1 className="text-[28px] sm:text-[32px] font-extrabold text-white tracking-tight leading-tight text-balance">
-            Collapse Chess
+            {isStandard ? 'Normal Chess' : 'Collapse Chess'}
           </h1>
           <p className="mt-1.5 text-sm font-medium text-[#B8B5AE]">
-            Real-time chess where the outer ring disappears after 10 moves.
+            {isStandard
+              ? 'Classic 8×8 chess online or on one device.'
+              : 'Real-time chess where the outer ring disappears after 10 moves.'}
           </p>
+
+          {/* Game mode toggle */}
+          <div className="mt-5">
+            <span className="block text-xs font-bold text-[#C2BFB9] mb-1.5">
+              Game mode
+            </span>
+            <div
+              className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--theme-panel-alt)] border border-white/[0.08]"
+              role="radiogroup"
+              aria-label="Game mode"
+            >
+              {(
+                [
+                  { id: 'collapse', label: 'Collapse Chess' },
+                  { id: 'standard', label: 'Normal Chess' },
+                ] as const
+              ).map((option) => {
+                const selected = variant === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => {
+                      onVariantChange(option.id);
+                      if (option.id === 'standard' && previewCollapsing) {
+                        if (previewTimerRef.current) window.clearTimeout(previewTimerRef.current);
+                        previewTimerRef.current = null;
+                        setPreviewCollapsing(false);
+                      }
+                    }}
+                    className={`h-9 rounded-md text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap px-2 ${
+                      selected
+                        ? 'bg-[var(--theme-accent)] text-white shadow-sm'
+                        : 'text-[#B8B5AE] hover:text-white hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Name input */}
           <div className="mt-5">

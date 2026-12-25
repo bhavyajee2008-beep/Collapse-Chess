@@ -108,7 +108,7 @@ export function HistoryModal({ history, onClear, onClose }: HistoryModalProps) {
                       <span className="truncate">{m.blackName}</span>
                     </div>
                     <div className="text-xs text-[#A8A59E] mt-0.5 truncate">
-                      {m.reason} · {fullMoves} moves · {m.timeControlLabel} · {formatDateShort(m.finishedAtMs)}
+                      {m.variant === 'standard' ? 'Normal' : 'Collapse'} · {m.reason} · {fullMoves} moves · {m.timeControlLabel} · {formatDateShort(m.finishedAtMs)}
                     </div>
                   </div>
                   <div className={`text-xs font-extrabold shrink-0 ${outcomeTone}`}>

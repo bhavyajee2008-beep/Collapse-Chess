@@ -156,6 +156,11 @@
           "type": "integer",
           "description": "Number of pieces removed during the collapse."
         },
+        "variant": {
+          "type": "string",
+          "enum": ["collapse", "standard"],
+          "description": "Game mode variant; defaults to collapse for legacy documents."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

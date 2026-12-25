@@ -20,6 +20,7 @@ import {
   DEFAULT_SETTINGS,
   type GameDoc,
   type GameStatus,
+  type GameVariant,
   type GameWinner,
   type PlayerColor,
   type PromotionPiece,
@@ -73,6 +74,7 @@ const HEARTBEAT_INTERVAL_MS = 5_000;
 type AppScreen = 'home' | 'local' | 'online';
 
 interface LocalGameState {
+  variant: GameVariant;
   fen: string;
   moves: string[];
   fens: string[];
@@ -91,8 +93,12 @@ interface LocalGameState {
   removedOnCollapse: number;
 }
 
-function createInitialLocalState(tc: TimeControl): LocalGameState {
+function createInitialLocalState(
+  tc: TimeControl,
+  variant: GameVariant = 'collapse',
+): LocalGameState {
   return {
+    variant,
     fen: INITIAL_FEN,
     moves: [],
     fens: [INITIAL_FEN],
@@ -214,6 +220,7 @@ function CollapseChessApp() {
   const [settings, setSettings] = useState<UserSettings>(() => loadSettings());
   const [playerName, setPlayerName] = useState<string>(() => loadSavedName());
   const [selectedTimeControl, setSelectedTimeControl] = useState<TimeControl>(DEFAULT_TIME_CONTROL);
+  const [selectedVariant, setSelectedVariant] = useState<GameVariant>('collapse');
 
   const [screen, setScreen] = useState<AppScreen>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -230,7 +237,7 @@ function CollapseChessApp() {
   const [onlineError, setOnlineError] = useState<string | null>(null);
 
   const [localGame, setLocalGame] = useState<LocalGameState>(() =>
-    createInitialLocalState(DEFAULT_TIME_CONTROL),
+    createInitialLocalState(DEFAULT_TIME_CONTROL, 'collapse'),
   );
 
   // Uses Firebase Auth UID if signed in, otherwise a persistent guest token (no sign-in required)
@@ -390,6 +397,7 @@ function CollapseChessApp() {
   const liveGame = useMemo(() => {
     if (screen === 'online' && onlineGame) {
       return {
+        variant: (onlineGame.variant === 'standard' ? 'standard' : 'collapse') as GameVariant,
         fen: onlineGame.fen,
         moves: onlineGame.moves,
         fens: onlineGame.fens,
@@ -586,7 +594,12 @@ function CollapseChessApp() {
       setViewPly(nextPly);
 
       if (nextPly > prevPly && prevPly >= 0) {
-        if (nextPly === COLLAPSE_PLY && liveGame.collapsed && prevPly === COLLAPSE_PLY - 1) {
+        if (
+          liveGame.variant !== 'standard' &&
+          nextPly === COLLAPSE_PLY &&
+          liveGame.collapsed &&
+          prevPly === COLLAPSE_PLY - 1
+        ) {
           const prevFen = liveGame.fens[COLLAPSE_PLY - 1] || liveGame.fen;
           const lastSan = liveGame.moves[COLLAPSE_PLY - 1] || '';
           const preSnap = computePreCollapseSnapshot(prevFen, lastSan);
@@ -622,6 +635,7 @@ function CollapseChessApp() {
         const nextHistory = saveMatchRecord({
           id: `${finishKey}_${Date.now()}`,
           mode: screen === 'online' ? 'online' : 'local',
+          variant: liveGame.variant,
           whiteName: liveGame.whiteName,
           blackName: liveGame.blackName,
           winner: liveGame.winner,
@@ -637,7 +651,12 @@ function CollapseChessApp() {
 
       const animMs = settings.collapseStyle === 'chalk' ? 2220 : 1620;
       const delayMs =
-        liveGame.ply === COLLAPSE_PLY && liveGame.collapsed && settings.animationsEnabled ? animMs : 320;
+        liveGame.variant !== 'standard' &&
+        liveGame.ply === COLLAPSE_PLY &&
+        liveGame.collapsed &&
+        settings.animationsEnabled
+          ? animMs
+          : 320;
       window.setTimeout(() => {
         setShowGameOverModal(true);
         playSound('gameOver', settings.soundEnabled);
@@ -649,6 +668,7 @@ function CollapseChessApp() {
     screen,
     onlineGameId,
     myRole,
+    liveGame.variant,
     liveGame.whiteName,
     liveGame.blackName,
     liveGame.winner,
@@ -701,18 +721,19 @@ function CollapseChessApp() {
 
   const isViewingLive = viewPly === liveGame.ply;
   const displayedFen = liveGame.fens[Math.min(viewPly, liveGame.fens.length - 1)] || liveGame.fen;
-  const displayedCollapsed = viewPly >= COLLAPSE_PLY ? liveGame.collapsed : false;
+  const displayedCollapsed =
+    liveGame.variant !== 'standard' && viewPly >= COLLAPSE_PLY ? liveGame.collapsed : false;
   const displayedLastFrom = isViewingLive ? liveGame.lastMoveFrom : '';
   const displayedLastTo = isViewingLive ? liveGame.lastMoveTo : '';
 
   const countdown = useMemo(
-    () => getCollapseCountdown(viewPly, displayedCollapsed),
-    [viewPly, displayedCollapsed],
+    () => getCollapseCountdown(viewPly, displayedCollapsed, liveGame.variant),
+    [viewPly, displayedCollapsed, liveGame.variant],
   );
 
   const material = useMemo(
-    () => computeMaterialSummary(liveGame.fens, viewPly),
-    [liveGame.fens, viewPly],
+    () => computeMaterialSummary(liveGame.fens, viewPly, liveGame.variant),
+    [liveGame.fens, viewPly, liveGame.variant],
   );
 
   const baseOrientation: PlayerColor =
@@ -733,10 +754,11 @@ function CollapseChessApp() {
   const topColor: PlayerColor = orientation === 'white' ? 'black' : 'white';
   const bottomColor: PlayerColor = orientation;
 
-  const handleStartLocal = () => {
+  const handleStartLocal = (variantOverride?: GameVariant) => {
+    const nextVariant = variantOverride ?? selectedVariant;
     setHomeError(null);
     setJoinError(null);
-    setLocalGame(createInitialLocalState(selectedTimeControl));
+    setLocalGame(createInitialLocalState(selectedTimeControl, nextVariant));
     setViewPly(0);
     setManualFlip(false);
     setShowGameOverModal(false);
@@ -756,7 +778,12 @@ function CollapseChessApp() {
     setCreatingRoom(true);
     setHomeError(null);
     try {
-      const { gameId, playerId } = await createOnlineGame(playerName, selectedTimeControl);
+      const { gameId, playerId } = await createOnlineGame(
+        playerName,
+        selectedTimeControl,
+        undefined,
+        selectedVariant,
+      );
       setMyPlayerId(playerId);
       window.history.pushState({}, '', `/game/${gameId}`);
       setOnlineGameId(gameId);
@@ -802,6 +829,7 @@ function CollapseChessApp() {
         from,
         to,
         promotion,
+        variant: localGame.variant,
       });
       if (!res.valid) return;
 
@@ -888,11 +916,11 @@ function CollapseChessApp() {
 
   const handleRematch = async () => {
     if (screen === 'local') {
-      handleStartLocal();
+      handleStartLocal(localGame.variant);
       return;
     }
     if (screen === 'online' && onlineGameId && onlineGame && (myRole === 'white' || myRole === 'black')) {
-      if (onlineGame.rematchId) {
+      if (onlineGame.rematchId && isValidGameId(onlineGame.rematchId)) {
         window.history.pushState({}, '', `/game/${onlineGame.rematchId}`);
         setOnlineGameId(onlineGame.rematchId);
         setShowGameOverModal(false);
@@ -905,6 +933,7 @@ function CollapseChessApp() {
           myRole,
           playerName,
           onlineGame.timeControl,
+          onlineGame.variant === 'standard' ? 'standard' : 'collapse',
         );
         if (newId) {
           window.history.pushState({}, '', `/game/${newId}`);
@@ -926,7 +955,8 @@ function CollapseChessApp() {
       const nextPly = prev.ply - 1;
       const nextFens = prev.fens.slice(0, -1);
       const nextMoves = prev.moves.slice(0, -1);
-      const nextCollapsed = nextPly >= COLLAPSE_PLY ? prev.collapsed : false;
+      const nextCollapsed =
+        prev.variant === 'standard' ? false : nextPly >= COLLAPSE_PLY ? prev.collapsed : false;
       prevPlyRef.current = nextPly;
       return {
         ...prev,
@@ -1015,6 +1045,8 @@ function CollapseChessApp() {
         <HomeView
           playerName={playerName}
           onNameChange={setPlayerName}
+          variant={selectedVariant}
+          onVariantChange={setSelectedVariant}
           timeControl={selectedTimeControl}
           onTimeControlChange={setSelectedTimeControl}
           settings={settings}
@@ -1023,7 +1055,7 @@ function CollapseChessApp() {
           creating={creatingRoom}
           errorMessage={homeError}
           onPlayFriend={handlePlayFriend}
-          onPlayLocal={handleStartLocal}
+          onPlayLocal={() => handleStartLocal()}
           onOpenRules={() => setRulesOpen(true)}
           onOpenThemes={() => setThemesOpen(true)}
           onOpenHistory={() => setHistoryOpen(true)}
@@ -1049,7 +1081,7 @@ function CollapseChessApp() {
               </h1>
               <p className="text-sm text-[#B8B5AE]">
                 {onlineNotFound
-                  ? `No Collapse Chess room exists with code "${onlineGameId}".`
+                  ? `No game room exists with code "${onlineGameId}".`
                   : onlineError || 'Please check the share link and try again.'}
               </p>
               <button
@@ -1144,6 +1176,7 @@ function CollapseChessApp() {
                     ply={liveGame.ply}
                     removedOnCollapse={liveGame.removedOnCollapse}
                     timeControlLabel={liveGame.timeControl.label}
+                    variant={liveGame.variant}
                     rematchPending={rematchPending}
                     opponentOfferedRematch={
                       Boolean(onlineGame?.rematchId) && myRole !== 'spectator'
@@ -1163,6 +1196,7 @@ function CollapseChessApp() {
 
           <GamePanel
             mode={activeMode}
+            variant={liveGame.variant}
             gameId={screen === 'online' ? onlineGameId || undefined : undefined}
             status={liveGame.status}
             turnLabel={turnLabel}
@@ -1221,7 +1255,7 @@ function CollapseChessApp() {
           settings={settings}
           onChange={setSettings}
           onPreviewCollapse={
-            screen !== 'home'
+            screen !== 'home' && liveGame.variant !== 'standard'
               ? () => triggerCollapseAnimation(displayedFen)
               : undefined
           }

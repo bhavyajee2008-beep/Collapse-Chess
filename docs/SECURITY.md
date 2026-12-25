@@ -7,7 +7,7 @@
 4. Once `whiteId` or `blackId` is non-empty, it is immutable.
 5. Only the seated player whose turn it is (`ply % 2 == 0` for White, `ply % 2 == 1` for Black) can submit a move while `status == 'active'`.
 6. Each move must increment `ply` strictly by 1.
-7. `collapsed` can transition from `false` to `true`, never back to `false`.
+7. `variant` (`'collapse'` or `'standard'`, defaulting to `'collapse'`) is immutable once created. In `'collapse'` mode, `collapsed` stays `false` until `ply == 20` and can never revert to `false`; in `'standard'` mode, `collapsed` must remain `false`.
 8. Once `status == 'finished'`, no move, resign, draw, or timeout updates are allowed. Only rematch linkage (`rematchId` once when empty) and seated presence updates are allowed.
 9. All timestamps (`createdAt`, `updatedAt`, `lastMoveAt`, `whiteLastSeen`, `blackLastSeen`) are enforced as `request.time`.
 10. Visitors establish a silent Firebase Anonymous Auth (or Google Auth) session and can `get` a game by its 10-character share link ID, but cannot modify any field unless seated.

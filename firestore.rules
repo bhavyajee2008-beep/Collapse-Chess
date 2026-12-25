@@ -47,15 +47,17 @@ service cloud.firestore {
           'fen', 'moves', 'fens', 'lastMoveFrom', 'lastMoveTo', 'ply', 'collapsed',
           'status', 'linkActive', 'winner', 'reason', 'drawOffer', 'timeControl',
           'whiteMs', 'blackMs', 'lastMoveAt', 'whiteLastSeen', 'blackLastSeen',
-          'rematchId', 'rematchOffer', 'removedOnCollapse', 'createdAt', 'updatedAt'
+          'rematchId', 'rematchOffer', 'removedOnCollapse', 'variant', 'createdAt', 'updatedAt'
         ])
+        && (!('variant' in data) || data.variant in ['collapse', 'standard'])
         && data.keys().hasOnly([
           'creatorId', 'creatorColor', 'whiteId', 'blackId', 'whiteName', 'blackName',
           'fen', 'moves', 'fens', 'lastMoveFrom', 'lastMoveTo', 'ply', 'collapsed',
           'status', 'linkActive', 'winner', 'reason', 'drawOffer', 'timeControl',
           'whiteMs', 'blackMs', 'lastMoveAt', 'whiteLastSeen', 'blackLastSeen',
-          'rematchId', 'rematchOffer', 'removedOnCollapse', 'createdAt', 'updatedAt'
+          'rematchId', 'rematchOffer', 'removedOnCollapse', 'variant', 'createdAt', 'updatedAt'
         ])
+        && (!('variant' in data) || data.variant in ['collapse', 'standard'])
         && isValidPlayerId(data.creatorId)
         && data.creatorColor in ['white', 'black']
         && data.whiteId is string && data.whiteId.size() <= 128
@@ -91,7 +93,8 @@ service cloud.firestore {
       return incoming().creatorId == existing().creatorId
         && incoming().creatorColor == existing().creatorColor
         && incoming().createdAt == existing().createdAt
-        && incoming().timeControl == existing().timeControl;
+        && incoming().timeControl == existing().timeControl
+        && incoming().get('variant', 'collapse') == existing().get('variant', 'collapse');
     }
 
     function isJoinAction() {
@@ -133,8 +136,12 @@ service cloud.firestore {
         && incoming().fens.size() == incoming().ply + 1
         && incoming().whiteId == existing().whiteId
         && incoming().blackId == existing().blackId
-        && ((incoming().ply < 20 && incoming().collapsed == false)
-          || (incoming().ply >= 20 && incoming().collapsed == true))
+        && (
+          (existing().get('variant', 'collapse') == 'standard' && incoming().collapsed == false)
+          || (existing().get('variant', 'collapse') != 'standard'
+            && ((incoming().ply < 20 && incoming().collapsed == false)
+              || (incoming().ply >= 20 && incoming().collapsed == true)))
+        )
         && (existing().collapsed == false || incoming().collapsed == true)
         && incoming().status in ['active', 'finished']
         && ((incoming().status == 'active' && incoming().linkActive == true)

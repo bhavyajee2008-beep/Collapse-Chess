@@ -30,8 +30,10 @@ export function WaitingRoom({
 
   const shareUrl = getShareUrl(gameId);
   const onPrivatePreview = isPrivatePreviewHost();
+  const isStandard = game.variant === 'standard';
+  const modeLabel = isStandard ? 'Normal Chess' : 'Collapse Chess';
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(
-    `Play Collapse Chess with me! (${game.timeControl.label})\n${shareUrl}`,
+    `Play ${modeLabel} with me! (${game.timeControl.label})\n${shareUrl}`,
   )}`;
 
   const handleCopy = () => {
@@ -63,7 +65,9 @@ export function WaitingRoom({
             </div>
           )}
 
-          <div className="mt-5 flex items-center justify-center gap-3 text-xs font-bold text-[#C2BFB9] bg-[#302E2B] rounded-lg py-2.5 px-4">
+          <div className="mt-5 flex items-center justify-center gap-2.5 flex-wrap text-xs font-bold text-[#C2BFB9] bg-[#302E2B] rounded-lg py-2.5 px-4">
+            <span className="text-white">{isStandard ? 'Normal' : 'Collapse'}</span>
+            <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-[#81B64C]" />
               {game.timeControl.label}
@@ -138,13 +142,15 @@ export function WaitingRoom({
     <div className="w-full max-w-md mx-auto px-4 py-10">
       <div className="bg-[#262522] rounded-lg border border-white/[0.08] p-6 shadow-2xl">
         <div className="text-center">
-          <h1 className="text-2xl font-extrabold text-white">Join Collapse Chess</h1>
+          <h1 className="text-2xl font-extrabold text-white">Join {modeLabel}</h1>
           <p className="mt-1.5 text-sm text-[#B8B5AE]">
             <strong className="text-white">{hostName || 'Your friend'}</strong> invited you to play.
           </p>
         </div>
 
-        <div className="mt-5 flex items-center justify-center gap-3 text-xs font-bold text-[#C2BFB9] bg-[#302E2B] rounded-lg py-2.5 px-4">
+        <div className="mt-5 flex items-center justify-center gap-2.5 flex-wrap text-xs font-bold text-[#C2BFB9] bg-[#302E2B] rounded-lg py-2.5 px-4">
+          <span className="text-white">{isStandard ? 'Normal' : 'Collapse'}</span>
+          <span aria-hidden="true">·</span>
           <span className="inline-flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-[#81B64C]" />
             {game.timeControl.label}

@@ -1,5 +1,5 @@
 import { Crown, Handshake, RotateCcw, PlusCircle, Eye } from 'lucide-react';
-import type { GameWinner } from '../game/types';
+import type { GameVariant, GameWinner } from '../game/types';
 
 interface GameOverModalProps {
   winner: GameWinner;
@@ -7,6 +7,7 @@ interface GameOverModalProps {
   ply: number;
   removedOnCollapse: number;
   timeControlLabel: string;
+  variant?: GameVariant;
   rematchPending?: boolean;
   opponentOfferedRematch?: boolean;
   isSpectator?: boolean;
@@ -22,6 +23,7 @@ export function GameOverModal({
   ply,
   removedOnCollapse,
   timeControlLabel,
+  variant = 'collapse',
   rematchPending = false,
   opponentOfferedRematch = false,
   isSpectator = false,
@@ -69,11 +71,15 @@ export function GameOverModal({
             <div className="text-lg font-extrabold text-white tabular-nums">{fullMoves}</div>
             <div className="text-[11px] font-bold text-[#9E9B95]">Moves</div>
           </div>
-          <div className="w-px h-7 bg-white/[0.08]" />
-          <div className="flex-1">
-            <div className="text-lg font-extrabold text-white tabular-nums">{removedOnCollapse}</div>
-            <div className="text-[11px] font-bold text-[#9E9B95]">Dropped</div>
-          </div>
+          {variant !== 'standard' && (
+            <>
+              <div className="w-px h-7 bg-white/[0.08]" />
+              <div className="flex-1">
+                <div className="text-lg font-extrabold text-white tabular-nums">{removedOnCollapse}</div>
+                <div className="text-[11px] font-bold text-[#9E9B95]">Dropped</div>
+              </div>
+            </>
+          )}
           <div className="w-px h-7 bg-white/[0.08]" />
           <div className="flex-1">
             <div className="text-sm font-extrabold text-white tabular-nums">{timeControlLabel}</div>

@@ -5,6 +5,7 @@ export type PromotionPiece = 'q' | 'r' | 'b' | 'n';
 
 export type GameStatus = 'waiting' | 'active' | 'finished';
 export type GameWinner = 'white' | 'black' | 'draw' | '';
+export type GameVariant = 'collapse' | 'standard';
 
 export type BoardThemeId =
   | 'classic'
@@ -50,6 +51,7 @@ export interface GameDoc {
   rematchId: string;
   rematchOffer: PlayerColor | '';
   removedOnCollapse: number;
+  variant?: GameVariant;
   createdAt: unknown;
   updatedAt: unknown;
 }

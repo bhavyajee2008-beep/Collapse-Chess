@@ -18,10 +18,11 @@ import {
 } from 'lucide-react';
 import type { CollapseCountdown } from '../game/collapse';
 import { buildPgnText } from '../game/history';
-import type { GameStatus, GameWinner, PlayerColor } from '../game/types';
+import type { GameStatus, GameVariant, GameWinner, PlayerColor } from '../game/types';
 
 interface GamePanelProps {
   mode: 'local' | 'online';
+  variant: GameVariant;
   gameId?: string;
   status: GameStatus;
   turnLabel: string;
@@ -50,6 +51,7 @@ interface GamePanelProps {
 
 export function GamePanel({
   mode,
+  variant,
   gameId,
   status,
   turnLabel,
@@ -114,6 +116,7 @@ export function GamePanel({
     (myColor === 'white' || myColor === 'black') &&
     drawOffer === myColor;
 
+  const isStandard = variant === 'standard';
   const progressCount = countdown.isCollapsed ? 10 : Math.min(10, Math.floor(livePly / 2));
 
   const copyShareUrl = () => {
@@ -132,6 +135,7 @@ export function GamePanel({
       winner,
       reason,
       timeControlLabel,
+      variant,
     });
     navigator.clipboard?.writeText(pgn).catch(() => {});
     setCopiedPgn(true);
@@ -161,26 +165,28 @@ export function GamePanel({
           </span>
         </div>
 
-        {/* 10-move progress track */}
-        <div className="grid grid-cols-10 gap-1 mt-2.5" aria-hidden="true">
-          {Array.from({ length: 10 }, (_, idx) => {
-            const moveNum = idx + 1;
-            const filled = moveNum <= progressCount;
-            return (
-              <div
-                key={moveNum}
-                className="h-1.5 rounded-[2px] transition-colors"
-                style={{
-                  backgroundColor: filled ? 'var(--theme-accent)' : 'rgba(255,255,255,0.1)',
-                }}
-              />
-            );
-          })}
-        </div>
+        {/* 10-move progress track (Collapse Chess only) */}
+        {!isStandard && (
+          <div className="grid grid-cols-10 gap-1 mt-2.5" aria-hidden="true">
+            {Array.from({ length: 10 }, (_, idx) => {
+              const moveNum = idx + 1;
+              const filled = moveNum <= progressCount;
+              return (
+                <div
+                  key={moveNum}
+                  className="h-1.5 rounded-[2px] transition-colors"
+                  style={{
+                    backgroundColor: filled ? 'var(--theme-accent)' : 'rgba(255,255,255,0.1)',
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
 
         <div className="mt-2 flex items-center justify-between text-xs text-[#A8A59E]">
           <span>{status === 'active' ? turnLabel : status === 'finished' ? 'Game over' : 'Waiting'}</span>
-          <span className="tabular-nums">{timeControlLabel}</span>
+          <span className="tabular-nums">{isStandard ? `Standard 8×8 · ${timeControlLabel}` : timeControlLabel}</span>
         </div>
       </div>
 
@@ -273,7 +279,7 @@ export function GamePanel({
                 key={row.num}
                 className={`grid grid-cols-[44px_1fr_1fr] items-center px-2 py-0.5 text-sm tabular-nums ${
                   row.num % 2 === 0 ? 'bg-[#2B2A26]' : 'bg-transparent'
-                } ${row.num === 10 ? 'border-b border-[#81B64C]/45' : ''}`}
+                } ${!isStandard && row.num === 10 ? 'border-b border-[#81B64C]/45' : ''}`}
               >
                 <span className="text-[#8D8A84] font-bold text-xs pl-2">{row.num}.</span>
                 <button
@@ -304,7 +310,7 @@ export function GamePanel({
                 )}
               </div>
             ))}
-            {livePly >= 20 && (
+            {!isStandard && livePly >= 20 && (
               <div
                 className="px-4 py-1.5 text-center text-xs font-bold text-[var(--theme-accent)] bg-white/[0.04]"
               >

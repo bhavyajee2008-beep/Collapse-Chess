@@ -1,8 +1,9 @@
-import type { GameWinner, PlayerColor } from './types';
+import type { GameVariant, GameWinner, PlayerColor } from './types';
 
 export interface MatchRecord {
   id: string;
   mode: 'local' | 'online';
+  variant?: GameVariant;
   whiteName: string;
   blackName: string;
   winner: GameWinner;
@@ -31,6 +32,7 @@ function isValidMatchRecord(item: unknown): item is MatchRecord {
   return (
     typeof r.id === 'string' &&
     (r.mode === 'local' || r.mode === 'online') &&
+    (r.variant === undefined || r.variant === 'collapse' || r.variant === 'standard') &&
     typeof r.whiteName === 'string' &&
     typeof r.blackName === 'string' &&
     (r.winner === 'white' || r.winner === 'black' || r.winner === 'draw' || r.winner === '') &&
@@ -122,6 +124,7 @@ export function buildPgnText(params: {
   winner: GameWinner;
   reason: string;
   timeControlLabel: string;
+  variant?: GameVariant;
 }): string {
   const resultToken =
     params.winner === 'white'
@@ -131,10 +134,11 @@ export function buildPgnText(params: {
         : params.winner === 'draw'
           ? '1/2-1/2'
           : '*';
+  const isStandard = params.variant === 'standard';
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '.');
   const headers = [
-    `[Event "Collapse Chess"]`,
-    `[Variant "Collapse Chess 8x8 -> 6x6"]`,
+    `[Event "${isStandard ? 'Normal Chess' : 'Collapse Chess'}"]`,
+    `[Variant "${isStandard ? 'Standard' : 'Collapse Chess 8x8 -> 6x6'}"]`,
     `[Date "${dateStr}"]`,
     `[White "${sanitizePgnValue(params.whiteName || 'White')}"]`,
     `[Black "${sanitizePgnValue(params.blackName || 'Black')}"]`,

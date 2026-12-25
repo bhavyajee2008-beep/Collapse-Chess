@@ -274,3 +274,87 @@ test('material summary tracks captures and skips collapse drop', () => {
   assert.deepEqual(summary.capturedByWhite, ['p']);
   assert.deepEqual(summary.capturedByBlack, []);
 });
+
+test('standard mode plays past ply 20 with no collapse, keeps border pieces and castling', () => {
+  const moves: [string, string][] = [
+    ['e2', 'e4'], ['e7', 'e5'],
+    ['g1', 'f3'], ['b8', 'c6'],
+    ['f1', 'c4'], ['g8', 'f6'],
+    ['e1', 'g1'], ['f8', 'c5'], // White castles kingside onto border square g1
+    ['d2', 'd3'], ['e8', 'g8'], // Black castles kingside onto border square g8
+    ['c2', 'c3'], ['d7', 'd6'],
+    ['a2', 'a4'], ['a7', 'a6'],
+    ['h2', 'h3'], ['h7', 'h6'],
+    ['b2', 'b4'], ['c5', 'a7'],
+    ['b1', 'd2'], ['c8', 'e6'],
+    ['c4', 'e6'], ['f7', 'e6'], // Plies 21-22 still active on 8x8
+  ];
+
+  let fen = INITIAL_FEN;
+  let ply = 0;
+  let collapsed = false;
+  const fens = [INITIAL_FEN];
+  let lastRes;
+
+  for (const [from, to] of moves) {
+    lastRes = applyCollapseMove({ fen, ply, collapsed, from, to, variant: 'standard' });
+    assert.equal(lastRes.valid, true, `Standard move ${from}-${to} at ply ${ply} failed: ${lastRes.error}`);
+    assert.equal(lastRes.collapsed, false);
+    assert.equal(lastRes.justCollapsed, false);
+    assert.equal(lastRes.removedOnCollapse, 0);
+    fen = lastRes.fen;
+    ply = lastRes.ply;
+    collapsed = lastRes.collapsed;
+    fens.push(fen);
+  }
+
+  assert.equal(ply, 22);
+  assert.equal(lastRes?.status, 'active');
+  assert.equal(findKingSquare(fen, 'w'), 'g1');
+  assert.equal(findKingSquare(fen, 'b'), 'g8');
+
+  // Verify countdown label for standard mode
+  const cd = getCollapseCountdown(ply, collapsed, 'standard');
+  assert.equal(cd.headline, 'Normal Chess');
+  assert.equal(cd.subline, 'Move 12');
+  assert.equal(cd.isCollapsed, false);
+  assert.equal(cd.isDangerZone, false);
+
+  // Verify material summary tracks captures on ply 21 and 22 in standard mode
+  const summary = computeMaterialSummary(fens, ply, 'standard');
+  assert.equal(summary.advantage, 0);
+  assert.deepEqual(summary.capturedByWhite, ['b']);
+  assert.deepEqual(summary.capturedByBlack, ['b']);
+});
+
+test('standard mode promotes only on rank 8/1, not rank 7/2', () => {
+  const fen = '8/2P1k3/8/8/8/4K3/8/8 w - - 0 25';
+  const res = applyCollapseMove({
+    fen,
+    ply: 48,
+    collapsed: false,
+    from: 'c7',
+    to: 'c8',
+    promotion: 'q',
+    variant: 'standard',
+  });
+  assert.equal(res.valid, true);
+  assert.equal(res.isPromotion, true);
+  assert.ok(res.san.includes('=Q'));
+  assert.ok(res.fen.includes('2Q5'));
+
+  const rank7Fen = '8/4k3/2P5/8/8/4K3/8/8 w - - 0 25';
+  const rank7Move = applyCollapseMove({
+    fen: rank7Fen,
+    ply: 48,
+    collapsed: false,
+    from: 'c6',
+    to: 'c7',
+    promotion: 'q',
+    variant: 'standard',
+  });
+  assert.equal(rank7Move.valid, true);
+  assert.equal(rank7Move.isPromotion, false);
+  assert.ok(rank7Move.fen.includes('2P1k3'));
+});
+

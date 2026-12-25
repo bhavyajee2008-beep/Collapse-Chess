@@ -28,7 +28,13 @@ import {
   INITIAL_FEN,
 } from '../game/collapse';
 import { isUnlimited } from '../game/timeControl';
-import type { GameDoc, PlayerColor, PromotionPiece, TimeControl } from '../game/types';
+import type {
+  GameDoc,
+  GameVariant,
+  PlayerColor,
+  PromotionPiece,
+  TimeControl,
+} from '../game/types';
 
 export const GAME_ID_LENGTH = 10;
 const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -154,6 +160,7 @@ export async function createOnlineGame(
   playerName: string,
   timeControl: TimeControl,
   forcedCreatorColor?: PlayerColor,
+  variant: GameVariant = 'collapse',
 ): Promise<{ gameId: string; color: PlayerColor; playerId: string }> {
   const { db: firestoreDb } = requireFirebaseServices();
   const playerId = await ensureGuestIdentity();
@@ -195,6 +202,7 @@ export async function createOnlineGame(
     rematchId: '',
     rematchOffer: '',
     removedOnCollapse: 0,
+    variant,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -302,6 +310,7 @@ export async function submitOnlineMove(params: {
         from,
         to,
         promotion,
+        variant: data.variant === 'standard' ? 'standard' : 'collapse',
       });
 
       if (!result.valid) {
@@ -536,6 +545,7 @@ export async function triggerOnlineRematch(
   myColor: PlayerColor,
   myName: string,
   timeControl: TimeControl,
+  variant: GameVariant = 'collapse',
 ): Promise<string | null> {
   if (!isValidGameId(gameId)) return null;
   const { db: firestoreDb } = requireFirebaseServices();
@@ -545,7 +555,7 @@ export async function triggerOnlineRematch(
   const swappedColor: PlayerColor = myColor === 'white' ? 'black' : 'white';
 
   try {
-    const newGame = await createOnlineGame(myName, timeControl, swappedColor);
+    const newGame = await createOnlineGame(myName, timeControl, swappedColor, variant);
     await runTransaction(firestoreDb, async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists()) return;

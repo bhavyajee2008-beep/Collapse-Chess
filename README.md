@@ -1,33 +1,34 @@
 # Collapse Chess
 
-> Two-player real-time chess where the outer ring of 28 squares drops after 10 moves, leaving an intense 6×6 endgame.
+> Two-player real-time chess featuring **Collapse Chess** (where the outer ring of 28 squares drops after 10 moves, leaving an intense 6×6 endgame) and **Normal Chess** (classic 8×8 rules).
 
-Collapse Chess starts like standard chess—until Black completes move 10. At that moment, the outer perimeter (`a` & `h` files, `1` & `8` ranks) shatters away, shrinking the battlefield to `b2`–`g7`. Any piece left on the edge falls off the board, including kings.
+In **Collapse Chess**, play begins like standard chess—until Black completes move 10. At that moment, the outer perimeter (`a` & `h` files, `1` & `8` ranks) shatters away, shrinking the battlefield to `b2`–`g7`. Any piece left on the edge falls off the board, including kings. You can also switch the lobby toggle to **Normal Chess** at any time to play classic 8×8 chess online or locally with the same themes, clocks, and PGN export.
 
 ---
 
-## How Collapse Chess Works
+## Game Modes
 
-1. **Standard Opening (Moves 1–10):** Normal chess rules apply for the first 20 plies (`COLLAPSE_PLY = 20`). Starting on move 8, the outer ring pulses as a danger-zone warning.
-2. **The Collapse (After Black's 10th Move):** The 28 border squares (`a1–h1`, `a8–h8`, `a2–a7`, `h2–h7`) are permanently removed, leaving a 6×6 inner board (`b2` through `g7`).
-3. **Pieces & Kings on the Edge:**
-   - Every piece still standing on a border square is removed from play.
-   - **Save your king early:** Both kings start on border squares (`e1` and `e8`). If your king is on the border when the drop happens, you lose. If both kings are left on the border, the game ends in a draw. *(Castling does not save your king because `c1`, `g1`, `c8`, and `g8` are also border squares.)*
-4. **Early Promotion:** After the collapse, White promotes on rank `7` and Black promotes on rank `2`. Pawns already standing on those ranks at the moment of collapse immediately promote to queens.
-5. **6×6 Endgame:** No piece may move to or through collapsed squares, castling is disabled, and checkmate, stalemate, and insufficient material are re-evaluated immediately after collapse and on every subsequent move.
+- **Collapse Chess (Default):**
+  1. **Standard Opening (Moves 1–10):** Normal chess rules apply for the first 20 plies (`COLLAPSE_PLY = 20`). Starting on move 8, the outer ring pulses as a danger-zone warning.
+  2. **The Collapse (After Black's 10th Move):** The 28 border squares (`a1–h1`, `a8–h8`, `a2–a7`, `h2–h7`) are permanently removed, leaving a 6×6 inner board (`b2` through `g7`).
+  3. **Pieces & Kings on the Edge:** Every piece still standing on a border square is removed from play. Both kings start on border squares (`e1` and `e8`); if your king is on the border when the drop happens, you lose (or draw if both kings fall). *(Castling does not save your king because `c1`, `g1`, `c8`, and `g8` are also border squares.)*
+  4. **Early Promotion:** After the collapse, White promotes on rank `7` and Black promotes on rank `2`. Pawns already standing on those ranks at the moment of collapse immediately promote to queens.
+  5. **6×6 Endgame:** No piece may move to or through collapsed squares, castling is disabled, and checkmate, stalemate, and insufficient material are re-evaluated immediately after collapse and on every subsequent move.
+- **Normal Chess (`standard`):**
+  - Classic 8×8 chess with no board collapse past move 10, castling preserved throughout the game, and standard pawn promotion on ranks `8` (White) and `1` (Black).
 
 ---
 
 ## Features
 
-- **Online Multiplayer via Share Links:** Create a room and share `/game/<CODE>` (also supports `/?game=<CODE>` and `/#/game/<CODE>`). Friends can join immediately as guests (using a persistent browser token) or sign in with Google—no forced account wall.
-- **Real-Time Sync & Match Lifecycle:** Powered by Cloud Firestore transactions and listeners with presence heartbeats, draw offers, resignations, clock timeouts, and instant rematches.
-- **Local Pass & Play:** Play two-player games on a single device with optional automatic board flipping between turns.
+- **Online Multiplayer via Share Links:** Create a room in either Collapse or Normal mode and share `/game/<CODE>` (also supports `/?game=<CODE>` and `/#/game/<CODE>`). Friends join seamlessly via silent Firebase Anonymous Auth or Google Sign-In.
+- **Real-Time Sync & Match Lifecycle:** Powered by Cloud Firestore transactions and listeners with presence heartbeats, draw offers, resignations, clock timeouts, and mode-preserving rematches.
+- **Local Pass & Play:** Play two-player Collapse Chess or Normal Chess on a single device with optional automatic board flipping between turns.
 - **Flexible Time Controls:** Presets (`1 min`, `3 | 2`, `5 min`, `10 min`, `15 | 10`, `30 min`, `No limit`) plus custom base minutes (`1–180`) and per-move increment (`0–60s`).
 - **6 Board Themes ("Plates"):** `Classic`, `Walnut`, `Ocean Slate`, `Chalk Slate`, `Emerald`, and `Obsidian`.
 - **4 Collapse Animations:** `Brittle Chalk`, `Sinking Slate`, `Shatter Burst`, and `Simple Drop`, plus interactive home-screen collapse preview.
 - **Synthesized Web Audio:** Crisp move, capture, check, promotion, warning, collapse, and clock sound effects generated via the Web Audio API with zero external audio files.
-- **Move History & Match Stats:** Step back through any ply of a finished or active game and track local match history and collapse-win statistics.
+- **Move History, PGN Export & Match Stats:** Step back through any ply, copy sanitized PGN notation (tagged with the game variant), and track local match history and collapse-win statistics.
 
 ---
 

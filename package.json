@@ -1,8 +1,8 @@
 {
   "name": "collapse-chess",
   "private": true,
-  "version": "1.0.0",
-  "description": "Two-player real-time chess where the outer ring of 28 squares drops after 10 moves, leaving an intense 6x6 endgame.",
+  "version": "1.1.0",
+  "description": "Two-player real-time chess featuring Collapse Chess (8x8 to 6x6 after move 10) and Normal Chess (classic 8x8), online or pass-and-play.",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
