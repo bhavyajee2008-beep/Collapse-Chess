@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "TimeControl": {
+      "title": "TimeControl",
+      "description": "Chess time control settings for a game.",
+      "type": "object",
+      "properties": {
+        "baseMs": {
+          "type": "integer",
+          "description": "Initial clock time in milliseconds (0 means unlimited)."
+        },
+        "incrementMs": {
+          "type": "integer",
+          "description": "Increment added per move in milliseconds."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Human-readable time control label (e.g., 10 min, 3 | 2, No limit)."
+        }
+      },
+      "required": ["baseMs", "incrementMs", "label"]
+    },
+    "Game": {
+      "title": "Game",
+      "description": "A Collapse Chess match document synced in real time between two players and optional spectators.",
+      "type": "object",
+      "properties": {
+        "creatorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user who created the room."
+        },
+        "creatorColor": {
+          "type": "string",
+          "enum": ["white", "black"],
+          "description": "Randomly assigned color for the creator."
+        },
+        "whiteId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the White player, or empty string if unclaimed."
+        },
+        "blackId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID of the Black player, or empty string if unclaimed."
+        },
+        "whiteName": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Display name of the White player."
+        },
+        "blackName": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Display name of the Black player."
+        },
+        "fen": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Current FEN board position."
+        },
+        "moves": {
+          "type": "array",
+          "description": "List of SAN moves played so far (bounded to 500)."
+        },
+        "fens": {
+          "type": "array",
+          "description": "History of FEN positions after each ply for step-back review (bounded to 501)."
+        },
+        "lastMoveFrom": {
+          "type": "string",
+          "maxLength": 2,
+          "description": "Origin square of the last move."
+        },
+        "lastMoveTo": {
+          "type": "string",
+          "maxLength": 2,
+          "description": "Destination square of the last move."
+        },
+        "ply": {
+          "type": "integer",
+          "description": "Number of half-moves played; board collapses at ply 20."
+        },
+        "collapsed": {
+          "type": "boolean",
+          "description": "Whether the 28 border squares have collapsed."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "active", "finished"],
+          "description": "Current match lifecycle state."
+        },
+        "linkActive": {
+          "type": "boolean",
+          "description": "True while the share link is active; false once the game ends."
+        },
+        "winner": {
+          "type": "string",
+          "enum": ["white", "black", "draw", ""],
+          "description": "Match winner or draw outcome."
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Short human-readable reason for game end."
+        },
+        "drawOffer": {
+          "type": "string",
+          "enum": ["white", "black", ""],
+          "description": "Color currently offering a draw, or empty."
+        },
+        "timeControl": {
+          "$ref": "#/entities/TimeControl",
+          "description": "Time control configuration for this game."
+        },
+        "whiteMs": {
+          "type": "integer",
+          "description": "Remaining clock time for White in milliseconds."
+        },
+        "blackMs": {
+          "type": "integer",
+          "description": "Remaining clock time for Black in milliseconds."
+        },
+        "lastMoveAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the last move or game start occurred."
+        },
+        "whiteLastSeen": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of White's latest heartbeat."
+        },
+        "blackLastSeen": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of Black's latest heartbeat."
+        },
+        "rematchId": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Room ID of the rematch game once created."
+        },
+        "rematchOffer": {
+          "type": "string",
+          "enum": ["white", "black", ""],
+          "description": "Color offering a rematch."
+        },
+        "removedOnCollapse": {
+          "type": "integer",
+          "description": "Number of pieces removed during the collapse."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the game was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": [
+        "creatorId",
+        "creatorColor",
+        "whiteId",
+        "blackId",
+        "whiteName",
+        "blackName",
+        "fen",
+        "moves",
+        "fens",
+        "lastMoveFrom",
+        "lastMoveTo",
+        "ply",
+        "collapsed",
+        "status",
+        "linkActive",
+        "winner",
+        "reason",
+        "drawOffer",
+        "timeControl",
+        "whiteMs",
+        "blackMs",
+        "lastMoveAt",
+        "whiteLastSeen",
+        "blackLastSeen",
+        "rematchId",
+        "rematchOffer",
+        "removedOnCollapse",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/Game" },
+      "description": "Active, waiting, and finished Collapse Chess games keyed by a short share code."
+    }
+  }
+}

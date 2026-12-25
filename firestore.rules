@@ -1,0 +1,296 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 24 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPlayerId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSeatedPlayer() {
+      return isSignedIn()
+        && (request.auth.uid == existing().whiteId || request.auth.uid == existing().blackId);
+    }
+
+    function isValidTimeControl(tc) {
+      return tc is map
+        && tc.keys().hasAll(['baseMs', 'incrementMs', 'label'])
+        && tc.keys().hasOnly(['baseMs', 'incrementMs', 'label'])
+        && tc.baseMs is int && tc.baseMs >= 0 && tc.baseMs <= 10800000
+        && tc.incrementMs is int && tc.incrementMs >= 0 && tc.incrementMs <= 60000
+        && tc.label is string && tc.label.size() >= 1 && tc.label.size() <= 24;
+    }
+
+    function isValidGame(data) {
+      return data.keys().hasAll([
+          'creatorId', 'creatorColor', 'whiteId', 'blackId', 'whiteName', 'blackName',
+          'fen', 'moves', 'fens', 'lastMoveFrom', 'lastMoveTo', 'ply', 'collapsed',
+          'status', 'linkActive', 'winner', 'reason', 'drawOffer', 'timeControl',
+          'whiteMs', 'blackMs', 'lastMoveAt', 'whiteLastSeen', 'blackLastSeen',
+          'rematchId', 'rematchOffer', 'removedOnCollapse', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'creatorId', 'creatorColor', 'whiteId', 'blackId', 'whiteName', 'blackName',
+          'fen', 'moves', 'fens', 'lastMoveFrom', 'lastMoveTo', 'ply', 'collapsed',
+          'status', 'linkActive', 'winner', 'reason', 'drawOffer', 'timeControl',
+          'whiteMs', 'blackMs', 'lastMoveAt', 'whiteLastSeen', 'blackLastSeen',
+          'rematchId', 'rematchOffer', 'removedOnCollapse', 'createdAt', 'updatedAt'
+        ])
+        && isValidPlayerId(data.creatorId)
+        && data.creatorColor in ['white', 'black']
+        && data.whiteId is string && data.whiteId.size() <= 128
+        && data.blackId is string && data.blackId.size() <= 128
+        && data.whiteName is string && data.whiteName.size() <= 32
+        && data.blackName is string && data.blackName.size() <= 32
+        && data.fen is string && data.fen.size() >= 1 && data.fen.size() <= 160
+        && data.moves is list && data.moves.size() <= 500 && (data.moves.size() == 0 || data.moves[0] is string)
+        && data.fens is list && data.fens.size() >= 1 && data.fens.size() <= 501 && data.fens[0] is string
+        && data.lastMoveFrom is string && data.lastMoveFrom.size() <= 2
+        && data.lastMoveTo is string && data.lastMoveTo.size() <= 2
+        && data.ply is int && data.ply >= 0 && data.ply <= 500
+        && data.collapsed is bool
+        && data.status in ['waiting', 'active', 'finished']
+        && data.linkActive is bool
+        && data.winner in ['white', 'black', 'draw', '']
+        && data.reason is string && data.reason.size() <= 64
+        && data.drawOffer in ['white', 'black', '']
+        && isValidTimeControl(data.timeControl)
+        && data.whiteMs is int && data.whiteMs >= 0 && data.whiteMs <= 108000000
+        && data.blackMs is int && data.blackMs >= 0 && data.blackMs <= 108000000
+        && data.lastMoveAt is timestamp
+        && data.whiteLastSeen is timestamp
+        && data.blackLastSeen is timestamp
+        && data.rematchId is string && data.rematchId.size() <= 24
+        && data.rematchOffer in ['white', 'black', '']
+        && data.removedOnCollapse is int && data.removedOnCollapse >= 0 && data.removedOnCollapse <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isImmutablePreserved() {
+      return incoming().creatorId == existing().creatorId
+        && incoming().creatorColor == existing().creatorColor
+        && incoming().createdAt == existing().createdAt
+        && incoming().timeControl == existing().timeControl;
+    }
+
+    function isJoinAction() {
+      return isSignedIn()
+        && existing().status == 'waiting'
+        && existing().linkActive == true
+        && incoming().status == 'active'
+        && incoming().linkActive == true
+        && incoming().lastMoveAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (existing().whiteId == ''
+            && incoming().whiteId == request.auth.uid
+            && request.auth.uid != existing().blackId
+            && incoming().blackId == existing().blackId
+            && incoming().whiteLastSeen == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['whiteId', 'whiteName', 'status', 'linkActive', 'whiteLastSeen', 'lastMoveAt', 'updatedAt']))
+          || (existing().blackId == ''
+            && incoming().blackId == request.auth.uid
+            && request.auth.uid != existing().whiteId
+            && incoming().whiteId == existing().whiteId
+            && incoming().blackLastSeen == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['blackId', 'blackName', 'status', 'linkActive', 'blackLastSeen', 'lastMoveAt', 'updatedAt']))
+        );
+    }
+
+    function isMoveAction() {
+      return isSeatedPlayer()
+        && existing().status == 'active'
+        && existing().linkActive == true
+        && (
+          (existing().ply % 2 == 0 && request.auth.uid == existing().whiteId)
+          || (existing().ply % 2 == 1 && request.auth.uid == existing().blackId)
+        )
+        && incoming().ply == existing().ply + 1
+        && incoming().moves.size() == existing().moves.size() + 1
+        && incoming().moves.size() == incoming().ply
+        && incoming().fens.size() == existing().fens.size() + 1
+        && incoming().fens.size() == incoming().ply + 1
+        && incoming().whiteId == existing().whiteId
+        && incoming().blackId == existing().blackId
+        && ((incoming().ply < 20 && incoming().collapsed == false)
+          || (incoming().ply >= 20 && incoming().collapsed == true))
+        && (existing().collapsed == false || incoming().collapsed == true)
+        && incoming().status in ['active', 'finished']
+        && ((incoming().status == 'active' && incoming().linkActive == true)
+          || (incoming().status == 'finished' && incoming().linkActive == false))
+        && incoming().whiteMs <= existing().whiteMs + existing().timeControl.incrementMs
+        && incoming().blackMs <= existing().blackMs + existing().timeControl.incrementMs
+        && (existing().ply > 0 || (incoming().whiteMs == existing().whiteMs && incoming().blackMs == existing().blackMs))
+        && incoming().lastMoveAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().drawOffer == ''
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fen', 'moves', 'fens', 'lastMoveFrom', 'lastMoveTo', 'ply', 'collapsed',
+          'removedOnCollapse', 'status', 'linkActive', 'winner', 'reason', 'drawOffer',
+          'whiteMs', 'blackMs', 'lastMoveAt', 'updatedAt'
+        ]);
+    }
+
+    function isDrawOfferAction() {
+      return isSeatedPlayer()
+        && existing().status == 'active'
+        && existing().linkActive == true
+        && incoming().status == 'active'
+        && incoming().linkActive == true
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().drawOffer == 'white' && request.auth.uid == existing().whiteId)
+          || (incoming().drawOffer == 'black' && request.auth.uid == existing().blackId)
+          || (incoming().drawOffer == '' && existing().drawOffer != '')
+        )
+        && incoming().diff(existing()).affectedKeys().hasOnly(['drawOffer', 'updatedAt']);
+    }
+
+    function isFinishAction() {
+      return isSeatedPlayer()
+        && existing().status == 'active'
+        && existing().linkActive == true
+        && incoming().status == 'finished'
+        && incoming().linkActive == false
+        && incoming().drawOffer == ''
+        && incoming().updatedAt == request.time
+        && (
+          (
+            (
+              (request.auth.uid == existing().whiteId && incoming().winner == 'black')
+              || (request.auth.uid == existing().blackId && incoming().winner == 'white')
+              || (
+                incoming().winner == 'draw'
+                && (
+                  (existing().drawOffer == 'white' && request.auth.uid == existing().blackId)
+                  || (existing().drawOffer == 'black' && request.auth.uid == existing().whiteId)
+                )
+              )
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'linkActive', 'winner', 'reason', 'drawOffer', 'updatedAt'])
+          )
+          || (
+            existing().timeControl.baseMs > 0
+            && existing().ply >= 1
+            && (
+              (existing().ply % 2 == 0
+                && incoming().whiteMs == 0
+                && incoming().blackMs == existing().blackMs
+                && incoming().winner in ['black', 'draw'])
+              || (existing().ply % 2 == 1
+                && incoming().blackMs == 0
+                && incoming().whiteMs == existing().whiteMs
+                && incoming().winner in ['white', 'draw'])
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'linkActive', 'winner', 'reason', 'drawOffer', 'whiteMs', 'blackMs', 'updatedAt'])
+          )
+        );
+    }
+
+    function isHeartbeatAction() {
+      return isSeatedPlayer()
+        && existing().status != 'finished'
+        && existing().linkActive == true
+        && incoming().updatedAt == request.time
+        && (
+          (request.auth.uid == existing().whiteId
+            && incoming().whiteLastSeen == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['whiteLastSeen', 'updatedAt']))
+          || (request.auth.uid == existing().blackId
+            && incoming().blackLastSeen == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['blackLastSeen', 'updatedAt']))
+        );
+    }
+
+    function isRematchLinkAction(gameId) {
+      return isSeatedPlayer()
+        && existing().status == 'finished'
+        && existing().rematchId == ''
+        && incoming().rematchId != gameId
+        && isValidId(incoming().rematchId)
+        && (
+          (incoming().rematchOffer == 'white' && request.auth.uid == existing().whiteId)
+          || (incoming().rematchOffer == 'black' && request.auth.uid == existing().blackId)
+        )
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['rematchId', 'rematchOffer', 'updatedAt']);
+    }
+
+    match /games/{gameId} {
+      // Require an authenticated session (Anonymous or Google Auth) to fetch a room by ID
+      allow get: if isSignedIn() && isValidId(gameId);
+
+      // List queries remain strictly restricted to signed-in players' own games (blocks scraping)
+      allow list: if isSignedIn()
+        && (resource.data.creatorId == request.auth.uid
+          || resource.data.whiteId == request.auth.uid
+          || resource.data.blackId == request.auth.uid);
+
+      // Allow creating a waiting room claiming only the authenticated creator's own seat
+      allow create: if isSignedIn()
+        && isValidId(gameId)
+        && isValidGame(incoming())
+        && incoming().creatorId == request.auth.uid
+        && incoming().status == 'waiting'
+        && incoming().linkActive == true
+        && incoming().ply == 0
+        && incoming().moves.size() == 0
+        && incoming().fens.size() == 1
+        && incoming().lastMoveFrom == ''
+        && incoming().lastMoveTo == ''
+        && incoming().collapsed == false
+        && incoming().winner == ''
+        && incoming().drawOffer == ''
+        && incoming().rematchId == ''
+        && incoming().rematchOffer == ''
+        && incoming().removedOnCollapse == 0
+        && incoming().whiteMs == incoming().timeControl.baseMs
+        && incoming().blackMs == incoming().timeControl.baseMs
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastMoveAt == request.time
+        && incoming().whiteLastSeen == request.time
+        && incoming().blackLastSeen == request.time
+        && (
+          (incoming().creatorColor == 'white' && incoming().whiteId == incoming().creatorId && incoming().blackId == '')
+          || (incoming().creatorColor == 'black' && incoming().blackId == incoming().creatorId && incoming().whiteId == '')
+        );
+
+      allow update: if isSignedIn()
+        && isValidId(gameId)
+        && isValidGame(incoming())
+        && isImmutablePreserved()
+        && (
+          isJoinAction()
+          || isMoveAction()
+          || isDrawOfferAction()
+          || isFinishAction()
+          || isHeartbeatAction()
+          || isRematchLinkAction(gameId)
+        );
+
+      allow delete: if false;
+    }
+  }
+}

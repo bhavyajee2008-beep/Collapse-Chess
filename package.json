@@ -1,0 +1,38 @@
+{
+  "name": "collapse-chess",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Two-player real-time chess where the outer ring of 28 squares drops after 10 moves, leaving an intense 6x6 endgame.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port=3000 --host=0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "tsc --noEmit",
+    "lint:rules": "eslint firestore.rules",
+    "test": "tsx --test src/game/collapse.test.ts",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "firebase": "^13.5.1",
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.1",
+    "react-chessboard": "^5.12.4",
+    "react-dom": "^19.0.1"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "autoprefixer": "^10.4.21",
+    "eslint": "^10.17.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0"
+  }
+}
